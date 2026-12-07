@@ -13,11 +13,27 @@ const fugaz = Fugaz_One({ subsets: ["latin"], weight: ['400'], display: "swap" }
 export default function Dashboard() {
     const { currentUser, userDataObj, setUserDataObj } = useAuth();
     const [data, setData] = useState({});
-    const now = new Date();
+    // Held in state so a tab left open overnight can be refreshed when the user returns
+    const [now, setNow] = useState(() => new Date());
+
+    useEffect(() => {
+        const refreshNow = () => {
+            if (document.visibilityState === 'visible') setNow(new Date());
+        };
+        document.addEventListener('visibilitychange', refreshNow);
+        window.addEventListener('focus', refreshNow);
+        // pageshow covers mobile browsers restoring the page from bfcache
+        window.addEventListener('pageshow', refreshNow);
+        return () => {
+            document.removeEventListener('visibilitychange', refreshNow);
+            window.removeEventListener('focus', refreshNow);
+            window.removeEventListener('pageshow', refreshNow);
+        };
+    }, []);
 
     const calculateTimeRemaining = () => {
         const hoursLeft = 23 - now.getHours();
-        const minutesLeft = 60 - now.getMinutes();
+        const minutesLeft = 59 - now.getMinutes();
         return `${hoursLeft}h ${minutesLeft}m`;
     };
 
@@ -28,8 +44,11 @@ export default function Dashboard() {
         Object.values(data).forEach(year =>
             Object.values(year).forEach(month =>
                 Object.values(month).forEach(daysMood => {
+                    // Some stored moods are strings (e.g. "3"); coerce so we sum instead of concatenate
+                    const mood = Number(daysMood);
+                    if (!Number.isFinite(mood)) return;
                     totalDays++;
-                    totalMoods += daysMood;
+                    totalMoods += mood;
                 })
             )
         );
@@ -41,7 +60,7 @@ export default function Dashboard() {
             average_mood: Number(averageMood.toFixed(2)),
             time_remaining: calculateTimeRemaining(),
         };
-    }, [data]);
+    }, [data, now]);
 
     const renderStatuses = () =>
         Object.entries(computedStatuses).map(([key, value], index) => (
@@ -56,9 +75,12 @@ export default function Dashboard() {
         ));
 
     const handleMood = async (mood) => {
-        const day = now.getDate();
-        const month = now.getMonth();
-        const year = now.getFullYear();
+        // Always read the date at click time; `now` can be stale if the tab sat open overnight
+        const today = new Date();
+        setNow(today);
+        const day = today.getDate();
+        const month = today.getMonth();
+        const year = today.getFullYear();
         try {
             const newData = { ...userDataObj }
             newData[year] ??= {};
