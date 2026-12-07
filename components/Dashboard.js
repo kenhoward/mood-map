@@ -44,8 +44,11 @@ export default function Dashboard() {
         Object.values(data).forEach(year =>
             Object.values(year).forEach(month =>
                 Object.values(month).forEach(daysMood => {
+                    // Some stored moods are strings (e.g. "3"); coerce so we sum instead of concatenate
+                    const mood = Number(daysMood);
+                    if (!Number.isFinite(mood)) return;
                     totalDays++;
-                    totalMoods += daysMood;
+                    totalMoods += mood;
                 })
             )
         );
